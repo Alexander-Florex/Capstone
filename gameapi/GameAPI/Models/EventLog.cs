@@ -10,7 +10,7 @@ public enum EventType
     GameStarted,
     GameEnded,
     GameAbandoned,
-    MoveExcecuted,
+    MoveExecuted,
     Error
 }
 
