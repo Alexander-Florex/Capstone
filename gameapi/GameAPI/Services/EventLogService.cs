@@ -1,40 +1,51 @@
-using MongoDB.Bson;
-using MongoDB.Bson.Serialization.Attributes;
+using GameAPI.Models;
+using Microsoft.Extensions.Options;
+using MongoDB.Driver;
 
-namespace GameAPI.Models;
+namespace GameAPI.Services;
 
-public enum EventType
+// Clase que persiste eventos del servidor (inicios de sesión, comienzos de partida, errores, etc.) en MongoDB
+// Cumple el requisito 9: monitorear eventos de ejecución del servidor
+public class EventLogService
 {
-    UserConnected,
-    UserDisconnected,
-    GameStarted,
-    GameEnded,
-    GameAbandoned,
-    MoveExecuted,
-    Error
-}
+    private readonly IMongoCollection<EventLog> _logsCollection;
+    private readonly ILogger<EventLogService> _logger;
 
-public class EventLog
-{
-    [BsonId]
-    [BsonRepresentation(BsonType.ObjectId)]
-    public string? Id { get; set; }
+    public EventLogService(
+        IOptions<MongoDBSettings> mongoDBSettings,
+        ILogger<EventLogService> logger)
+    {
+        var mongoClient = new MongoClient(mongoDBSettings.Value.ConnectionString);
+        var db = mongoClient.GetDatabase(mongoDBSettings.Value.DatabaseName);
+        _logsCollection = db.GetCollection<EventLog>("EventLogs");
+        _logger = logger;
+    }
 
-    [BsonElement("eventType")]
-    public string EventType { get; set; } = string.Empty;
+    public async Task LogAsync(
+        EventType type,
+        string description,
+        string? userId = null,
+        string? gameplayId = null,
+        Dictionary<string, string>? metadata = null)
+    {
+        var entry = new EventLog
+        {
+            EventType   = type.ToString(),
+            Description = description,
+            UserId      = userId,
+            GameplayId  = gameplayId,
+            Metadata    = metadata,
+            Timestamp   = DateTime.UtcNow
+        };
 
-    [BsonElement("userId")]
-    public string? UserId { get; set; }
+        // Registra en la BD sin bloquear la llamada del hub
+        _ = _logsCollection.InsertOneAsync(entry).ContinueWith(t =>
+        {
+            if (t.IsFaulted)
+                _logger.LogError(t.Exception, "Failed to persist EventLog: {desc}", description);
+        });
 
-    [BsonElement("gameplayId")]
-    public string? GameplayId { get; set; }
-
-    [BsonElement("description")]
-    public string Description { get; set; } = string.Empty;
-
-    [BsonElement("metadata")]
-    public Dictionary<string, string>? Metadata { get; set; }
-
-    [BsonElement("timestamp")]
-    public DateTime Timestamp { get; set; } = DateTime.UtcNow;
+        _logger.LogInformation("[{Type}] {Description} | user={UserId} game={GameId}",
+            type, description, userId ?? "-", gameplayId ?? "-");
+    }
 }
