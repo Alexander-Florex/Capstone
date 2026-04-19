@@ -3,15 +3,20 @@ using GameAPI.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
+using GameAPI.Hubs;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// MongoDB Services
 builder.Services.Configure<MongoDBSettings>(
     builder.Configuration.GetSection("MongoDBSettings"));
 
 builder.Services.AddSingleton<UserService>();
 builder.Services.AddSingleton<GameplayService>();
+builder.Services.AddSingleton<EventLogService>();
+builder.Services.AddSingleton<OnlineUsersService>();
 
+// JWT Authentication
 var jwtSettings = builder.Configuration.GetSection("JwtSettings");
 var secretKey = jwtSettings["SecretKey"]
     ?? throw new InvalidOperationException("SecretKey JWT not configured");
@@ -34,10 +39,28 @@ builder.Services.AddAuthentication(options =>
         IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secretKey)),
         ClockSkew = TimeSpan.Zero // By default is 5min
     };
+
+    options.Events = new JwtBearerEvents
+    {
+        OnMessageReceived = context =>
+        {
+            var accessToken = context.Request.Query["access_token"];
+            var path        = context.HttpContext.Request.Path;
+            if (!string.IsNullOrEmpty(accessToken) && path.StartsWithSegments("/hubs/game"))
+                context.Token = accessToken;
+            return Task.CompletedTask;
+        }
+    };
 });
 builder.Services.AddAuthorization();
+
+// SignalR
+builder.Services.AddSignalR();
+
+// REST controllers
 builder.Services.AddControllers();
 
+// Swagger/OpenAPI
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(c =>
 {
@@ -76,15 +99,19 @@ builder.Services.AddSwaggerGen(c =>
 // CORS
 builder.Services.AddCors(options =>
 {
-    options.AddPolicy("AllowAll",
-        builder =>
+    options.AddPolicy("SignalRPolicy", policy =>
         {
-            builder.AllowAnyOrigin()
-                   .AllowAnyMethod()
-                   .AllowAnyHeader();
+            policy
+            .WithOrigins(
+                "http://localhost:3000",  // React dev server
+                "http://localhost:5173")  // Vite default
+            .AllowAnyMethod()
+            .AllowAnyHeader()
+            .AllowCredentials(); // Required for SignalR
         });
 });
 
+// Builder & pipeline
 var app = builder.Build();
 
 // HTTP
@@ -96,11 +123,13 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
-app.UseCors("AllowAll");
+app.UseCors("SignalRPolicy");
 
 app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+
 // TODO: enable https/ssl
+app.MapHub<GameHub>("/hubs/game");
 app.Run();
