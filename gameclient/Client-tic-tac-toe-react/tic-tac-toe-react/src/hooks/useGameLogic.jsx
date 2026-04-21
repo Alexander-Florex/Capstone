@@ -5,117 +5,123 @@ import {
   playersAtom,
   sessionStatsAtom,
   gamesHistoryAtom,
-  generatePlayerId
-} from '../store.js';
-import { reconstructBoard } from '../gameLogic.js';
-import * as gameService from '../services/gameService.js';
+  activeGameAtom,
+  authAtom,
+  getMagicValue,
+} from '../store';
+import { reconstructBoard, checkWinnerWithMagicSquare, isBoardFull } from '../gameLogic';
+import { makeMove as socketMakeMove } from '../services/socketService';
 
-/**
- * Custom hook to handle game logic.
- * This hook centralizes all game state and actions.
- */
-export const useGameLogic = () => {
-  // Get global state
-  const [gameState, setGameState] = useAtom(gameStateAtom);
-  const [players, setPlayers] = useAtom(playersAtom);
-  const [sessionStats, setSessionStats] = useAtom(sessionStatsAtom);
-  const [gamesHistory, setGamesHistory] = useAtom(gamesHistoryAtom);
+// Hook de lógica del juego
+export function useGameLogic() {
+  const [auth]                       = useAtom(authAtom);
+  const [gameState, setGameState]    = useAtom(gameStateAtom);
+  const [players]                    = useAtom(playersAtom);
+  const [sessionStats, setStats]     = useAtom(sessionStatsAtom);
+  const [gamesHistory, setHistory]   = useAtom(gamesHistoryAtom);
+  const [activeGame, setActiveGame]  = useAtom(activeGameAtom);
 
-  const { currentPositions, matchResult, id, updateDate } = gameState;
+  const { currentPositions, matchResult } = gameState ?? {};
 
-  // Reconstruct the board based on current player moves
+  // Aca se reconstruye el tablero visual a partir de los valores almacenados del cuadrado mágico
   const board = useMemo(
     () => reconstructBoard(
-      currentPositions.hostPlayerMoves,
-      currentPositions.guestPlayerMoves
+      currentPositions?.hostPlayerMoves  ?? [],
+      currentPositions?.guestPlayerMoves ?? [],
     ),
-    [currentPositions.hostPlayerMoves, currentPositions.guestPlayerMoves]
+    [currentPositions?.hostPlayerMoves, currentPositions?.guestPlayerMoves],
   );
-  
-  const hostSum = gameService.calculateSum(currentPositions.hostPlayerMoves);
-  const guestSum = gameService.calculateSum(currentPositions.guestPlayerMoves);
-  
-  const currentPlayerName = currentPositions.turnPlayerId === players.hostPlayer?.id
-    ? players.hostPlayer?.name 
-    : players.guestPlayer?.name;
 
-  const isHostTurn = currentPositions.turnPlayerId === players.hostPlayer?.id;
-  console.info(isHostTurn);
-  /**
-   * Register players and initialize game state
-   */
-  const handlePlayersRegistered = (registeredPlayers) => {    
-    const playersWithIds = {
-      hostPlayer: {
-        ...registeredPlayers.hostPlayer,
-        id: generatePlayerId(registeredPlayers.hostPlayer.email)
-      },
-      guestPlayer: {
-        ...registeredPlayers.guestPlayer,
-        id: generatePlayerId(registeredPlayers.guestPlayer.email)
-      }
+  const myUserId     = auth?.user?.id;
+  const isMyTurn     = currentPositions?.turnPlayerId === myUserId;
+  const isHost       = players?.hostPlayer?.id === myUserId;
+
+  const currentPlayerName =
+    currentPositions?.turnPlayerId === players?.hostPlayer?.id
+      ? players?.hostPlayer?.name
+      : players?.guestPlayer?.name;
+
+  // ── Manejador de clic en celda
+
+  function handleClick(position) {
+    // Se bloquea el clic si: no es tu turno, celda ocupada, o juego terminado
+    if (!isMyTurn || board[position] || matchResult) return;
+
+    const magicValue = getMagicValue(position);
+
+    const newHostMoves  = isHost
+      ? [...(currentPositions.hostPlayerMoves  ?? []), magicValue]
+      : currentPositions.hostPlayerMoves ?? [];
+    const newGuestMoves = !isHost
+      ? [...(currentPositions.guestPlayerMoves ?? []), magicValue]
+      : currentPositions.guestPlayerMoves ?? [];
+
+    const myMoves       = isHost ? newHostMoves : newGuestMoves;
+    const winnerResult  = checkWinnerWithMagicSquare(myMoves);
+    const draw          = !winnerResult && isBoardFull(newHostMoves, newGuestMoves);
+
+    const newMatchResult = winnerResult ? myUserId : draw ? 'draw' : null;
+    const winningLine    = winnerResult?.winningPositions ?? [];
+    const nextTurnId     = newMatchResult
+      ? myUserId
+      : (isHost ? players.guestPlayer.id : players.hostPlayer.id);
+
+    const newPositions = {
+      hostPlayerMoves:  newHostMoves,
+      guestPlayerMoves: newGuestMoves,
+      turnPlayerId:     nextTurnId,
+      winningLine,
     };
-    
-    setPlayers(playersWithIds);
-    const newGameState = gameService.initializeGame(playersWithIds);
-    setGameState(newGameState);
-  };
 
-  /**
-   * Click handler for when a cell is clicked
-   */
-  const handleClick = (position) => {    
-    if (board[position] || matchResult) return;
-    
-    const newGameState = gameService.processMove(position, gameState, players);
-    setGameState(newGameState);
+    // 1. Actualiza el estado local inmediatamente
+    setGameState((prev) => ({
+      ...prev,
+      currentPositions: newPositions,
+      matchResult:  newMatchResult,
+      playerTurnId: nextTurnId,
+    }));
 
-    // if the game has ended, record the game and update stats
-    if (newGameState.matchResult) {      
-      const gameRecord = gameService.createGameRecord(newGameState, players);
-      setGamesHistory([gameRecord, ...gamesHistory]);
-      
-      const newStats = gameService.updateStats(sessionStats, newGameState.matchResult, players);
-      setSessionStats(newStats);
+    // 2. Envía el movimiento al servidor → el servidor lo reenvía al oponente
+    socketMakeMove(
+      activeGame?.gameplayId,
+      newPositions,
+      newMatchResult,
+      nextTurnId,
+    );
+
+    // 3. Si el juego terminó, actualiza las estadísticas locales y el historial
+    if (newMatchResult) {
+      const hostWon  = newMatchResult === players.hostPlayer.id;
+      const guestWon = newMatchResult === players.guestPlayer.id;
+      setStats((s) => ({
+        gamesPlayed:     s.gamesPlayed + 1,
+        hostPlayerWins:  s.hostPlayerWins  + (hostWon  ? 1 : 0),
+        guestPlayerWins: s.guestPlayerWins + (guestWon ? 1 : 0),
+        draws:           s.draws           + (newMatchResult === 'draw' ? 1 : 0),
+      }));
+      setHistory((h) => [{
+        id:          activeGame?.gameplayId,
+        hostPlayer:  players.hostPlayer,
+        guestPlayer: players.guestPlayer,
+        matchResult: newMatchResult,
+        updateDate:  Date.now(),
+      }, ...h]);
     }
-  };
+  }
 
-  /**
-   * Reset the game to start a new match with the same players
-   */
-  const resetGame = () => {
-    const newGameState = gameService.initializeGame(players);
-    setGameState(newGameState);
-  };
-
-  /**
-   * Let change players and start a new game with empty state
-   */
-  const changePlayers = () => {
-    setPlayers({ hostPlayer: null, guestPlayer: null });
-    resetGame();
-  };
-
-  return { 
+  return {
+    board,
     gameState,
     players,
     sessionStats,
     gamesHistory,
-    board,
-    currentPositions,
     matchResult,
-    id,
-    updateDate,   
-    
-    hostSum,
-    guestSum,
+    currentPositions,
     currentPlayerName,
-    isHostTurn,
-    
-    // Functions to handle game logic
-    handlePlayersRegistered,
+    isMyTurn,
+    isHost,
+    activeGame,
     handleClick,
-    resetGame,
-    changePlayers
+    setActiveGame,
   };
-};
+}
