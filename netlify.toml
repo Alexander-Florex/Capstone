@@ -1,0 +1,9 @@
+[build]
+  base    = "gameclient/Client-tic-tac-toe-react/tic-tac-toe-react"
+  command = "npm run build"
+  publish = "gameclient/Client-tic-tac-toe-react/tic-tac-toe-react/dist"
+
+[[redirects]]
+  from   = "/*"
+  to     = "/index.html"
+  status = 200
