@@ -6,12 +6,12 @@ import React from 'react';
  * - Winner message
  * - Draw/Tie message
  */
-function GameStatus({ matchResult, currentPlayerName, isHostTurn, hostPlayer, guestPlayer }) {
+function GameStatus({ matchResult, currentPlayerName, isMyTurn, hostPlayer, guestPlayer }) {
+
   if (matchResult && matchResult !== 'draw') {
-    const winnerName = matchResult === hostPlayer.id
-      ? hostPlayer.name 
-      : guestPlayer.name;
-    
+    const winnerName = matchResult === hostPlayer?.id
+      ? hostPlayer?.name
+      : guestPlayer?.name;
     return (
       <div className="status">
         <div className="winner-message">
@@ -21,26 +21,25 @@ function GameStatus({ matchResult, currentPlayerName, isHostTurn, hostPlayer, gu
     );
   }
 
-  // Draw game
   if (matchResult === 'draw') {
     return (
       <div className="status">
         <div className="draw-message">
-          <p>It's a draw!</p>
+          <p>It&apos;s a draw!</p>
         </div>
       </div>
     );
   }
- 
-  const colorClase = isHostTurn ? 'host-player' : 'guest-player';
-  
+
+  const colorClass = isMyTurn ? 'host-player' : 'guest-player';
+
   return (
     <div className="status">
       <p className="turn-message">
-        Turn of: 
-        <span className={colorClase}>
-          {' '}{currentPlayerName}
-        </span>
+        {isMyTurn
+          ? <span className={colorClass}>Your turn!</span>
+          : <>Waiting for <span className={colorClass}>{currentPlayerName}</span>…</>
+        }
       </p>
     </div>
   );

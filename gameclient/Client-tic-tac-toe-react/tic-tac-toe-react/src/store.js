@@ -1,6 +1,6 @@
 import { atom } from 'jotai';
 
-// ── Cuadrado mágico
+// ── Magic Square
 
 export const MAGIC_SQUARE = [
   [2, 7, 6],
@@ -21,12 +21,9 @@ export const getPositionFromMagicValue = (magicValue) => {
   return -1;
 };
 
-// ── Autenticación 
-
-// null = no ha iniciado sesión
-// { token: string, user: { id, name, email } }
+// ── Auth
+// { token: string, user: { id, name, email, role } } | null
 export const authAtom = atom(
-  // Persiste el token al recargar la página mediante sessionStorage
   (() => {
     try {
       const raw = sessionStorage.getItem('auth');
@@ -37,14 +34,12 @@ export const authAtom = atom(
   })()
 );
 
-export const onlineUsersAtom = atom([]);
-
+// ── Online users
+export const onlineUsersAtom      = atom([]);
 export const pendingInvitationAtom = atom(null);
+export const activeGameAtom        = atom(null);
 
-export const activeGameAtom = atom(null);
-
-// ── Estado del juego
-
+// ── Game state
 export const initialGameState = {
   currentPositions: {
     hostPlayerMoves:  [],
@@ -58,18 +53,21 @@ export const initialGameState = {
 
 export const gameStateAtom = atom(initialGameState);
 
-// ── Jugadores
 export const playersAtom = atom({
-  hostPlayer:  null, // { id, name }
-  guestPlayer: null, // { id, name }
+  hostPlayer:  null,
+  guestPlayer: null,
 });
 
-// ── Estadísticas de sesión e historial
+// ── Chat
+// Array of { senderId, senderName, text, sentAt }
+export const chatMessagesAtom = atom([]);
+
+// ── Session stats & history
 export const sessionStatsAtom = atom({
-  gamesPlayed:    0,
-  hostPlayerWins: 0,
+  gamesPlayed:     0,
+  hostPlayerWins:  0,
   guestPlayerWins: 0,
-  draws:          0,
+  draws:           0,
 });
 
 export const gamesHistoryAtom = atom([]);

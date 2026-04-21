@@ -7,40 +7,39 @@ import {
   activeGameAtom,
   gameStateAtom,
   playersAtom,
+  chatMessagesAtom,
 } from '../store';
-import { getMagicValue } from '../store';
 
-// Funcion que conecta el socketService de SignalR al estado de React.
 export function useSocket(token) {
   const [, setOnlineUsers]       = useAtom(onlineUsersAtom);
   const [, setPendingInvitation] = useAtom(pendingInvitationAtom);
   const [, setActiveGame]        = useAtom(activeGameAtom);
   const [, setGameState]         = useAtom(gameStateAtom);
   const [, setPlayers]           = useAtom(playersAtom);
+  const [, setChatMessages]      = useAtom(chatMessagesAtom);
 
   useEffect(() => {
     if (!token) return;
 
-    // Registra todos los handlers de servidor → cliente antes de conectar
     socket.setHandlers({
       onUsersUpdated: (users) => setOnlineUsers(users),
 
       onInvitationReceived: (invitation) => setPendingInvitation(invitation),
 
-      // El anfitrión recibe esto cuando el invitado acepta
       onInvitationAccepted: (gameStart) => {
         setPendingInvitation(null);
+        setChatMessages([]);
         _startGame(gameStart);
       },
 
       onInvitationRejected: (guestName) => {
         setPendingInvitation(null);
-        alert(`${guestName} rechazó tu invitación.`);
+        alert(`${guestName} rechazo tu invitacion.`);
       },
 
-      // El invitado recibe esto después de aceptar
       onGameStarted: (gameStart) => {
         setPendingInvitation(null);
+        setChatMessages([]);
         _startGame(gameStart);
       },
 
@@ -49,33 +48,34 @@ export function useSocket(token) {
         setGameState((prev) => ({
           ...prev,
           currentPositions: positions,
-          matchResult: move.matchResult ?? null,
+          matchResult:  move.matchResult ?? null,
           playerTurnId: move.nextPlayerTurnId,
         }));
       },
 
       onGameAbandoned: (abandoner) => {
-        alert(`${abandoner} abandonó la partida. ¡Ganaste!`);
+        alert(`${abandoner} abandono la partida. Ganaste!`);
         setActiveGame(null);
         setGameState(null);
+        setChatMessages([]);
       },
 
-      onError: (message) => console.error('[Error del Hub]', message),
+      onMessageReceived: (msg) => {
+        setChatMessages((prev) => [...prev, msg]);
+      },
+
+      onError: (message) => console.error('[Hub Error]', message),
     });
 
     socket.startConnection(token).catch(console.error);
 
-    return () => {
-      socket.stopConnection();
-    };
-  }, [token]); // se ejecuta de nuevo solo si cambia el token
-
-  // ── Helpers 
+    return () => { socket.stopConnection(); };
+  }, [token]);
 
   function _startGame(gameStart) {
     setActiveGame({
-      gameplayId: gameStart.gameplayId,
-      hostUserId: gameStart.hostUserId,
+      gameplayId:  gameStart.gameplayId,
+      hostUserId:  gameStart.hostUserId,
       guestUserId: gameStart.guestUserId,
     });
     setPlayers({
@@ -94,14 +94,15 @@ export function useSocket(token) {
     });
   }
 
-  const sendInvitation   = useCallback((targetUserId) => socket.sendInvitation(targetUserId),   []);
-  const acceptInvitation = useCallback((hostUserId)   => socket.acceptInvitation(hostUserId),   []);
-  const rejectInvitation = useCallback((hostUserId)   => socket.rejectInvitation(hostUserId),   []);
-  const abandonGame      = useCallback((gameplayId)   => socket.abandonGame(gameplayId),        []);
+  const sendInvitation   = useCallback((id) => socket.sendInvitation(id),   []);
+  const acceptInvitation = useCallback((id) => socket.acceptInvitation(id), []);
+  const rejectInvitation = useCallback((id) => socket.rejectInvitation(id), []);
+  const abandonGame      = useCallback((id) => socket.abandonGame(id),      []);
+  const sendMessage      = useCallback((gameplayId, text) => socket.sendMessage(gameplayId, text), []);
 
-  const makeMove = useCallback((gameplayId, currentPositions, matchResult, nextTurnId) => {
-    socket.makeMove(gameplayId, currentPositions, matchResult, nextTurnId);
+  const makeMove = useCallback((gameplayId, positions, matchResult, nextTurnId) => {
+    socket.makeMove(gameplayId, positions, matchResult, nextTurnId);
   }, []);
 
-  return { sendInvitation, acceptInvitation, rejectInvitation, makeMove, abandonGame };
+  return { sendInvitation, acceptInvitation, rejectInvitation, makeMove, abandonGame, sendMessage };
 }

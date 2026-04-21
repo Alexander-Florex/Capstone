@@ -1,7 +1,7 @@
 {
   "name": "tic-tac-toe-app",
-  "version": "1.0.0",
-  "description": "Tic Tac Toe React & Vite",
+  "version": "2.0.0",
+  "description": "Tic Tac Toe React & Vite — Online multiplayer via SignalR",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -9,13 +9,14 @@
     "preview": "vite preview",
     "start": "vite"
   },
-  "keywords": ["react", "tic-tac-toe", "game", "vite"],
+  "keywords": ["react", "tic-tac-toe", "game", "vite", "signalr"],
   "author": "",
   "license": "MIT",
   "dependencies": {
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
-    "jotai": "^2.6.0"
+    "jotai": "^2.6.0",
+    "@microsoft/signalr": "^8.0.0"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.2.1",

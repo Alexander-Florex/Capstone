@@ -54,3 +54,24 @@ export async function getAllUsers(token) {
     headers: { Authorization: `Bearer ${token}` },
   });
 }
+// ── Admin endpoints
+
+export async function getAdminDashboard(token) {
+  return request('/api/admin/dashboard', {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+}
+
+export async function getAdminUsers(token) {
+  return request('/api/admin/users', {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+}
+
+export async function changeUserRole(token, userId, role) {
+  return request(`/api/admin/users/${userId}/role`, {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ role }),
+  });
+}

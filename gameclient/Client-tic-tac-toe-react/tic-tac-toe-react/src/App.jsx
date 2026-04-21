@@ -1,55 +1,82 @@
 import React from 'react';
-import { useGameLogic } from './hooks/useGameLogic.jsx';
-import PlayerRegistration from './components/PlayerRegistration.jsx';
-import Game from './components/Game.jsx';
+import { useAtom } from 'jotai';
+import {
+  authAtom,
+  activeGameAtom,
+  pendingInvitationAtom,
+} from './store';
+import { useSocket }      from './hooks/useSocket';
+import { useGameLogic }   from './hooks/useGameLogic';
+import AuthScreen         from './components/AuthScreen.jsx';
+import Lobby              from './components/Lobby.jsx';
+import InvitationModal    from './components/InvitationModal.jsx';
+import Game               from './components/Game.jsx';
+import AdminDashboard     from './components/AdminDashboard.jsx';
 
-function App() {
+export default function App() {
+  const [auth, setAuth]     = useAtom(authAtom);
+  const [activeGame]        = useAtom(activeGameAtom);
+  const [pendingInvitation] = useAtom(pendingInvitationAtom);
 
   const {
-    players,
-    sessionStats,
-    gamesHistory,
-    board,
-    currentPositions,
-    matchResult,
-    id,
-    updateDate,    
-    
-    hostSum,
-    guestSum,
-    currentPlayerName,
-    isHostTurn,
-    
-    // Funtions to handle game logic
-    handlePlayersRegistered,
-    handleClick,
-    resetGame,
-    changePlayers
-  } = useGameLogic();
+    sendInvitation, acceptInvitation, rejectInvitation,
+    abandonGame, sendMessage,
+  } = useSocket(auth?.token);
 
-  if (!players.hostPlayer || !players.guestPlayer) {
-    return <PlayerRegistration onPlayersRegistered={handlePlayersRegistered} />;
+  const gameLogic = useGameLogic();
+
+  function handleLogout() {
+    sessionStorage.removeItem('auth');
+    setAuth(null);
   }
-  
+
+  // 1. Not logged in
+  if (!auth) return <AuthScreen />;
+
+  // 2. Admin role → show admin dashboard
+  if (auth.user?.role === 'admin' && !activeGame) {
+    return (
+      <>
+        <AdminDashboard onLogout={handleLogout} />
+        <InvitationModal
+          invitation={pendingInvitation}
+          onAccept={acceptInvitation}
+          onReject={rejectInvitation}
+        />
+      </>
+    );
+  }
+
+  // 3. Active game → show board
+  if (activeGame) {
+    return (
+      <>
+        <Game
+          {...gameLogic}
+          onAbandon={() => {
+            abandonGame(activeGame.gameplayId);
+            gameLogic.setActiveGame(null);
+          }}
+          onSendMessage={sendMessage}
+        />
+        <InvitationModal
+          invitation={pendingInvitation}
+          onAccept={acceptInvitation}
+          onReject={rejectInvitation}
+        />
+      </>
+    );
+  }
+
+  // 4. Logged in, player role, no active game → lobby
   return (
-    <Game
-      players={players}
-      currentPositions={currentPositions}
-      matchResult={matchResult}
-      id={id}
-      updateDate={updateDate}
-      board={board}
-      hostSum={hostSum}
-      guestSum={guestSum}
-      currentPlayerName={currentPlayerName}
-      isHostTurn={isHostTurn}
-      sessionStats={sessionStats}
-      gamesHistory={gamesHistory}
-      onCellClick={handleClick}
-      onResetGame={resetGame}
-      onChangePlayers={changePlayers}
-    />
+    <>
+      <Lobby onInvite={sendInvitation} onLogout={handleLogout} />
+      <InvitationModal
+        invitation={pendingInvitation}
+        onAccept={acceptInvitation}
+        onReject={rejectInvitation}
+      />
+    </>
   );
 }
-
-export default App;

@@ -7,14 +7,15 @@ let _connection = null;
 // ── Registro de callbacks de eventos
 // Los componentes registran sus handlers aquí; socketService los llama cuando llegan eventos.
 const _handlers = {
-  onUsersUpdated:       null, // (users: OnlineUserDto[]) => void
-  onInvitationReceived: null, // (invitation: InvitationDto) => void
-  onInvitationAccepted: null, // (gameStart: GameStartDto) => void
-  onInvitationRejected: null, // (guestName: string) => void
-  onGameStarted:        null, // (gameStart: GameStartDto) => void  ← recibido por el invitado
-  onMoveMade:           null, // (move: MoveResultDto) => void
-  onGameAbandoned:      null, // (abandoner: string) => void
-  onError:              null, // (message: string) => void
+  onUsersUpdated:       null,
+  onInvitationReceived: null,
+  onInvitationAccepted: null,
+  onInvitationRejected: null,
+  onGameStarted:        null,
+  onMoveMade:           null,
+  onGameAbandoned:      null,
+  onMessageReceived:    null,
+  onError:              null,
 };
 
 // ── Connection lifecycle
@@ -46,6 +47,7 @@ export async function startConnection(token) {
   _connection.on('GameStarted',        (gameStart)   => _handlers.onGameStarted?.(gameStart));
   _connection.on('MoveMade',           (move)        => _handlers.onMoveMade?.(move));
   _connection.on('GameAbandoned',      (abandoner)   => _handlers.onGameAbandoned?.(abandoner));
+  _connection.on('MessageReceived',    (msg)         => _handlers.onMessageReceived?.(msg));
   _connection.on('Error',              (message)     => _handlers.onError?.(message));
 
   _connection.onreconnecting(() =>
@@ -94,6 +96,10 @@ export function makeMove(gameplayId, currentPositions, matchResult, nextPlayerTu
 
 // Notifica al servidor que estás abandonando una partida activa.
 export const abandonGame = (gameplayId) => _connection?.invoke('AbandonGame', gameplayId);
+
+// Envía un mensaje de chat dentro de una partida.
+export const sendMessage = (gameplayId, text) =>
+  _connection?.invoke('SendMessage', gameplayId, text);
 
 // ── Registro de handlers
 
