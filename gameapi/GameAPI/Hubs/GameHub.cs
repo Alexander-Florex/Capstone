@@ -1,4 +1,4 @@
-using System.Security.Claims;
+using System.IdentityModel.Tokens.Jwt;
 using GameAPI.Models;
 using GameAPI.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -35,8 +35,8 @@ public class GameHub : Hub
 
     // ── Helpers
 
-    private string UserId   => Context.User!.FindFirst(ClaimTypes.NameIdentifier)!.Value;
-    private string UserName => Context.User!.FindFirst(ClaimTypes.Name)!.Value;
+    private string UserId   => Context.User!.FindFirst(JwtRegisteredClaimNames.Sub)!.Value;
+private string UserName => Context.User!.FindFirst(JwtRegisteredClaimNames.Name)!.Value;
 
     private async Task BroadcastOnlineUsers() =>
         await Clients.All.SendAsync("UsersUpdated", _onlineUsers.GetAll());
@@ -247,5 +247,45 @@ public class GameHub : Hub
             $"{UserName} abandoned game {gameplayId}. Winner: {winnerId}",
             userId: UserId,
             gameplayId: gameplayId);
+    }
+
+    // ── Chat
+
+    // Jugador → Servidor: enviar un mensaje de texto dentro de una partida
+    // Servidor → Ambos jugadores: Mensaje recibido
+    public async Task SendMessage(string gameplayId, string text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return;
+
+        var gameplay = await _gameplayService.GetAsync(gameplayId);
+        if (gameplay is null) return;
+
+        if (gameplay.HostPlayer != UserId && gameplay.GuestPlayer != UserId)
+        {
+            await Clients.Caller.SendAsync("Error", "You are not a participant of this game.");
+            return;
+        }
+
+        var message = new ChatMessageDto
+        {
+            GameplayId = gameplayId,
+            SenderId   = UserId,
+            SenderName = UserName,
+            Text       = text.Length > 300 ? text[..300] : text,
+            SentAt     = DateTime.UtcNow
+        };
+
+        // Send to both player
+        var opponentId           = gameplay.HostPlayer == UserId ? gameplay.GuestPlayer! : gameplay.HostPlayer;
+        var opponentConnectionId = _onlineUsers.GetConnectionId(opponentId);
+
+        var tasks = new List<Task>
+        {
+            Clients.Caller.SendAsync("MessageReceived", message)
+        };
+        if (!string.IsNullOrEmpty(opponentConnectionId))
+            tasks.Add(Clients.Client(opponentConnectionId).SendAsync("MessageReceived", message));
+
+        await Task.WhenAll(tasks);
     }
 }

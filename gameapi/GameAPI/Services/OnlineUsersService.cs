@@ -32,7 +32,7 @@ public class OnlineUsersService
     public string? GetConnectionId(string userId)
     {
         var entry = _connected.FirstOrDefault(kv => kv.Value.UserId == userId);
-        return entry.Key; // null / string por defecto si no se encuentra
+        return string.IsNullOrEmpty(entry.Key) ? null : entry.Key;
     }
 
     public bool IsOnline(string userId) =>

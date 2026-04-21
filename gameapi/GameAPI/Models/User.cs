@@ -18,7 +18,9 @@ public class User
     [BsonElement("password")]
     public string Password { get; set; } = string.Empty;
 
+    [BsonElement("role")]
+    public string Role { get; set; } = "player";
+
     [BsonElement("registerDate")]
     public DateTime RegisterDate { get; set; } = DateTime.UtcNow;
 }
-

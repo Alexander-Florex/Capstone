@@ -33,3 +33,13 @@ public class MoveResultDto
     public string? MatchResult {get; set;} // null | userId | "draw"
     public string NextPlayerTurnId { get; set; } = string.Empty;
 }
+
+// Clase que representa un mensaje de chat dentro de una partida
+public class ChatMessageDto
+{
+    public string GameplayId {get; set; } = string.Empty;
+    public string SenderId   { get; set; } = string.Empty;
+    public string SenderName { get; set; } = string.Empty;
+    public string Text       { get; set; } = string.Empty;
+    public DateTime SentAt   { get; set; } = DateTime.UtcNow;
+}

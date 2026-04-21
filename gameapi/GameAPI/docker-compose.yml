@@ -1,6 +1,7 @@
 version: '3.8'
 
 services:
+
   mongodb:
     image: mongo:7.0
     container_name: game-mongodb
@@ -25,8 +26,24 @@ services:
       - ASPNETCORE_ENVIRONMENT=Development
       - MongoDBSettings__ConnectionString=mongodb://mongodb:27017
       - MongoDBSettings__DatabaseName=GameDB
+
+      - JwtSettings__SecretKey=Una_Clave_Secreta_Super_Segura_con_Minimo_32_Caracteres_123456789
+      - JwtSettings__Issuer=GameAPI
+      - JwtSettings__Audience=GameAPI
+      - JwtSettings__ExpireMinutes=60
     depends_on:
       - mongodb
+
+  client:
+    build:
+      context: ../../gameclient/Client-tic-tac-toe-react/tic-tac-toe-react
+      dockerfile: Dockerfile
+    container_name: game-client
+    restart: always
+    ports:
+      - "3000:80"
+    depends_on:
+      - api
 
 volumes:
   mongodb_data:

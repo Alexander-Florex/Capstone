@@ -1,5 +1,6 @@
 using GameAPI.Models;
 using GameAPI.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.IdentityModel.Tokens;
 using System.IdentityModel.Tokens.Jwt;
@@ -91,6 +92,7 @@ public class UsersController : ControllerBase
         return CreatedAtAction(nameof(Get), new { id = newUser.Id }, response);
     }
     
+    [Authorize]
     [HttpPut("{id}")]
     public async Task<IActionResult> Put(string id, [FromBody] UserDto userDto)
     {
@@ -119,6 +121,7 @@ public class UsersController : ControllerBase
         return NoContent();
     }
     
+    [Authorize]
     [HttpDelete("{id}")]
     public async Task<IActionResult> Delete(string id)
     {
@@ -155,9 +158,10 @@ public class UsersController : ControllerBase
             Token = token,
             User = new UserResponseDto
             {
-                Id = user.Id!,
-                Name = user.Name,
-                Email = user.Email,
+                Id           = user.Id!,
+                Name         = user.Name,
+                Email        = user.Email,
+                Role         = user.Role,
                 RegisterDate = user.RegisterDate
             }
         };
@@ -189,8 +193,9 @@ public class UsersController : ControllerBase
             new Claim(JwtRegisteredClaimNames.Sub, user.Id!),
             new Claim(JwtRegisteredClaimNames.Email, user.Email),
             new Claim(JwtRegisteredClaimNames.Name, user.Name),
-            new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()), // ID 
-            new Claim(JwtRegisteredClaimNames.Iat, DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString()) // Fecha de emisión
+            new Claim("role", user.Role),                              // role claim
+            new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
+            new Claim(JwtRegisteredClaimNames.Iat, DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString())
         };
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey));
         var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);        
