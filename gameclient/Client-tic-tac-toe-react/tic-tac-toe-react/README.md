@@ -1,25 +1,25 @@
-# Tic Tac Toe - React
+# Tic-Tac-Toe React — Cliente online multiplayer
 
-A modern take on the classic Tic-Tac-Toe game. This project focuses on clean state management and an algorithmic approach to win-condition validation.
+Cliente web del capstone de Networking. Juego Tic-Tac-Toe multiplayer online en tiempo real construido con React 18, Vite 5 y SignalR. Conecta con el backend [GameAPI](../../../gameapi/GameAPI/) para presencia de usuarios, invitaciones, partidas sincronizadas y chat.
 
-## Features
+## Características
 
-- Local Multiplayer: Play with a partner in the same session.
-- Minimalist Design: Clean UI featuring a sleek Purple and Blue color palette.
-- Smooth Animations: Fluid transitions for an engaging user experience.
-- Magic Square Validation: High-performance win-condition logic using a 3x3 Magic Square algorithm.
-- Win Detection: Automatic identification and announcement of the winner.
-- Draw Detection: Intelligent logic to identify tie games instantly.
-- Session Analytics: Track real-time stats (matches played, wins, and draws).
-- Move History: Full log of every move made during the match.
-- Scalable Architecture: Codebase prepared for future remote/online multiplayer integration.
-- Responsive Design: Fully optimized for mobile, tablet, and desktop screens.
-- Ultra-fast Builds: Powered by Vite for a lightning-fast development experience.
-- Dockerized: Ready for consistent deployment using Docker containers.
+- **Autenticación JWT** — pantalla de registro y login con token almacenado en `sessionStorage`.
+- **Lobby en tiempo real** — lista de usuarios en línea actualizada por WebSocket.
+- **Sistema de invitaciones** — host invita, guest acepta o rechaza; la partida se crea en MongoDB automáticamente.
+- **Tablero sincronizado** — cada movimiento se propaga al rival vía SignalR.
+- **Chat in-game** — mensajes dentro de la partida, limitados a 300 caracteres por el servidor.
+- **Algoritmo del cuadrado mágico** — detección de victoria matemática: tres celdas que suman 15.
+- **Dashboard de administrador** — visible sólo para usuarios con rol `admin`, muestra usuarios online, partidas activas, top 10 de ganadores y métricas diarias.
+- **Manejo de abandono** — si un jugador abandona, el rival recibe el evento `GameAbandoned` y es declarado ganador.
+- **Historial de sesión** — estadísticas de partidas jugadas, ganadas y empates.
+- **Responsive** — optimizado para móvil, tablet y escritorio.
+- **Vite + HMR** — builds rápidos y recarga en caliente en desarrollo.
+- **Dockerizado** — imágenes separadas para dev y producción (Nginx).
 
-## Magic square
+## Cuadrado mágico
 
-A 3x3 Magic Square is a matrix where each position contains a unique number from 1 to 9, and the sum of every row, column, and diagonal is exactly 15.
+El tablero 3×3 se etiqueta con un cuadrado mágico donde cada fila, columna y diagonal suma 15:
 
 ```
 2  7  6
@@ -27,162 +27,168 @@ A 3x3 Magic Square is a matrix where each position contains a unique number from
 4  3  8
 ```
 
-## Installation and Usage
+Esto simplifica la detección de victoria: basta con verificar si algún subconjunto de 3 movimientos del jugador suma 15. No hacen falta tablas de líneas ganadoras.
 
-### Option 1: Local Installation with npm
+## Requisitos
 
-#### Pre-requisites
-- Node.js (v18+)
+- Node.js 18 o superior
 - npm
+- Backend GameAPI corriendo (ver [`gameapi/GameAPI/README.md`](../../../gameapi/GameAPI/README.md))
 
-#### Config steps
+## Configuración
 
-1. Clone repository   
+Crear `.env` en la raíz del cliente:
 
-2. Install dependencies
-   ```bash
-   npm install
-   ```
+```env
+VITE_API_URL=http://localhost:5000
+```
 
-#### Commands list
+En modo desarrollo, Vite configura un proxy automático que redirige `/api` y `/hubs` a `http://localhost:5000`, así que la variable puede dejarse vacía localmente. En producción es obligatoria y debe apuntar al backend desplegado — por ejemplo:
 
-**Dev mode**:
+```env
+VITE_API_URL=https://capstone-production-da91.up.railway.app
+```
+
+## Ejecución
+
+### Modo desarrollo
+
 ```bash
+npm install
 npm run dev
 ```
-Go to `http://localhost:3000`
 
-**Production build**:
+App disponible en `http://localhost:3000`.
+
+### Build de producción
+
 ```bash
 npm run build
-```
-Production files will be generated in path `dist/`
-
-**Production preview**:
-```bash
 npm run preview
 ```
-### Opción 2: Docker
 
-#### Pre-requisites
-- Docker
-- Docker Compose (included in Docker)
+Los archivos finales quedan en `dist/`.
 
-#### With Docker Compose
+### Con Docker
 
-**Dev mode**:
+**Desarrollo (HMR + volumen montado):**
 ```bash
 docker compose -f compose.yml up dev
 ```
-Go to: `http://localhost:3000`
+Disponible en `http://localhost:3000`.
 
-**Production**:
+**Producción (Nginx sirviendo la build):**
 ```bash
 docker compose -f compose.yml up prod -d
 ```
-Go to: `http://localhost:8080`
+Disponible en `http://localhost:8080`.
 
-Stop:
+**Detener:**
 ```bash
 docker compose -f compose.yml down
 ```
 
-#### Using docker
+### Manualmente con docker
 
-**Build & Run - Dev mode**:
 ```bash
-# Build
+# Desarrollo
 docker build -f Dockerfile.dev -t tic-tac-toe:dev .
-
-# Run
 docker run -p 3000:3000 -v $(pwd):/app -v /app/node_modules tic-tac-toe:dev
-```
 
-**Build & Run - Production**:
-```bash
-# Build
+# Producción
 docker build -t tic-tac-toe:prod .
-
-# Run
 docker run -p 8080:80 tic-tac-toe:prod
 ```
 
-## Project structure
+## Estructura del proyecto
 
 ```
-tic-tac-toe-app/
-├── public/                     # Static assets
+tic-tac-toe-react/
 ├── src/
-│   ├── components/           # React components
-│   │   ├── Game.js           # Main Container
-│   │   ├── GameBoard.js      # Game board
-│   │   ├── GameHeader.js     # Header
-│   │   ├── GameStatus.js     # Game state for remote connection
-│   │   ├── GamesHistory.js   # Games history
-│   │   ├── PlayerCard.js     # Player card
-│   │   ├── PlayerRegistration.js # Register form for players
-│   │   ├── PlayersInfo.js        # Player information
-│   │   ├── SessionStats.js       # Game sesion state
-│   │   └── GameStateDebug.js     # Game state dd
+│   ├── App.jsx                       # Router por estado (auth → lobby → game → admin)
+│   ├── index.js                      # Entry point
+│   ├── store.js                      # Átomos Jotai: auth, users, game, chat, stats
+│   ├── styles.css
+│   ├── gameLogic.js                  # Utilidades del cuadrado mágico
+│   ├── components/
+│   │   ├── AuthScreen.jsx            # Registro y login
+│   │   ├── Lobby.jsx                 # Usuarios online + enviar invitación
+│   │   ├── InvitationModal.jsx       # Recibir invitación (aceptar/rechazar)
+│   │   ├── Game.jsx                  # Contenedor principal de la partida
+│   │   ├── GameBoard.jsx             # Tablero 3x3
+│   │   ├── GameHeader.jsx            # Cabecera con info de partida
+│   │   ├── GameStatus.jsx            # Estado del juego (turno/ganador)
+│   │   ├── PlayersInfo.jsx           # Info de ambos jugadores
+│   │   ├── PlayerCard.jsx            # Tarjeta individual de jugador
+│   │   ├── PlayerRegistration.jsx    # Formulario de registro
+│   │   ├── Chat.jsx                  # Chat in-game
+│   │   ├── SessionStats.jsx          # Estadísticas de la sesión
+│   │   ├── GamesHistory.jsx          # Historial de partidas
+│   │   ├── AdminDashboard.jsx        # Panel de administrador
+│   │   └── GameStateDebug.jsx        # Debug del estado para desarrollo
 │   ├── hooks/
-│   │   └── useGameLogic.js   # Custom hook
-│   ├── services/
-│   │   └── gameService.js    # Bussines Logic
-│   ├── App.js                
-│   ├── gameLogic.js          # Utils
-│   ├── store.js              # Global state (Jotai)
-│   ├── index.js              # Entry point
-│   └── styles.css            # Styles
-├── index.html                # main HTML
-├── vite.config.js            # Vite configuration
-├── Dockerfile                # Docker producction
-├── Dockerfile.dev            # Docker development
-├── compose.yml               # Docker orchestation
-├── nginx.conf                # Nginx configuration
-├── .dockerignore             # Docker ignore files
-├── package.json              # Dependencies and 3d party
-└── README.md                 # this fille.
+│   │   ├── useSocket.jsx             # Conecta con SignalR y expone handlers
+│   │   └── useGameLogic.jsx          # Lógica de movimientos y victoria
+│   └── services/
+│       ├── apiService.js             # Llamadas REST al backend
+│       ├── socketService.js          # Conexión SignalR y binding de eventos
+│       └── gameService.js            # Lógica de negocio del tablero
+├── index.html
+├── vite.config.js                    # Config con proxy /api y /hubs a :5000
+├── Dockerfile                        # Build de producción (Nginx)
+├── Dockerfile.dev                    # Build de desarrollo (Vite HMR)
+├── compose.yml                       # Orquestación dev + prod
+├── nginx.conf                        # Configuración de Nginx en producción
+├── netlify.toml                      # Redirects SPA para Netlify
+├── package.json
+└── README.md                         # este archivo
 ```
 
-## Environment variables (optional)
+## Flujo de la aplicación
 
-Add a file `.env` at main path:
+1. **AuthScreen** — el usuario se registra (`POST /api/users`) o inicia sesión (`POST /api/users/login`). El JWT recibido se guarda en `sessionStorage` y en el átomo `authAtom`.
+2. **Conexión SignalR** — al quedar autenticado, `useSocket` abre la conexión WebSocket a `/hubs/game` pasando el JWT como `access_token`.
+3. **Lobby** — se muestra la lista de usuarios conectados (evento `UsersUpdated`). El usuario hace click en uno para invitarlo (`SendInvitation`).
+4. **InvitationModal** — el usuario invitado ve el modal (evento `InvitationReceived`) y decide aceptar (`AcceptInvitation`) o rechazar (`RejectInvitation`).
+5. **Game** — al aceptarse la invitación, ambos reciben `GameStarted` con los datos de la partida. El tablero se renderiza y los movimientos se sincronizan con `MakeMove` / `MoveMade`.
+6. **Chat** — ambos pueden enviar mensajes dentro de la partida (`SendMessage` / `MessageReceived`).
+7. **Fin de partida** — cuando alguien gana, empata o abandona (`AbandonGame` / `GameAbandoned`), se actualizan las estadísticas y el historial local.
+8. **AdminDashboard** — si el usuario tiene rol `admin`, en lugar del lobby ve el dashboard con métricas agregadas (`GET /api/admin/dashboard`).
 
-```env
-VITE_API_URL=http://localhost:4000
-VITE_ENVIRONMENT=development
-```
+## Comunicación con el backend
 
-Inside the code, add:
-```javascript
-const apiUrl = import.meta.env.VITE_API_URL;
-```
+| Operación                         | Canal      | Endpoint / método                       |
+|-----------------------------------|------------|-----------------------------------------|
+| Registro                          | REST       | `POST /api/users`                       |
+| Login                             | REST       | `POST /api/users/login`                 |
+| Listar histórico del jugador      | REST       | `GET /api/gameplays/jugador/{userId}`   |
+| Dashboard admin                   | REST       | `GET /api/admin/dashboard`              |
+| Presencia en línea                | SignalR    | evento `UsersUpdated`                   |
+| Invitar                           | SignalR    | `SendInvitation`                        |
+| Aceptar invitación                | SignalR    | `AcceptInvitation`                      |
+| Movimiento                        | SignalR    | `MakeMove`                              |
+| Chat                              | SignalR    | `SendMessage` / `MessageReceived`       |
+| Abandonar                         | SignalR    | `AbandonGame`                           |
 
-## Production deploy
+El JWT se envía:
+- En llamadas REST como cabecera `Authorization: Bearer <token>`.
+- En la conexión SignalR como query param `?access_token=<token>` (SignalR JS no permite cabeceras personalizadas al abrir un WebSocket).
 
-### Docker Hub
+## Reglas del juego
 
-```bash
-# Build
-docker build -t user-path/tic-tac-toe:latest .
+1. Dos jugadores se registran y se conectan; el anfitrión (host) envía una invitación al invitado (guest) desde el lobby.
+2. El host juega primero (marca X).
+3. Cada celda del tablero tiene un valor del cuadrado mágico.
+4. Gana el primero que seleccione tres celdas cuyos valores sumen 15.
+5. Si se llenan las nueve celdas sin victoria, es empate.
+6. Cualquiera puede abandonar — el rival gana automáticamente.
 
-# Push
-docker push user-path/tic-tac-toe:latest
+## Despliegue en Netlify
 
-# Pull and run in a server
-docker pull user-path/tic-tac-toe:latest
-docker run -p 80:80 user-path/tic-tac-toe:latest
-```
+El `netlify.toml` configura:
 
-## How to play
+- Build con `npm run build`.
+- Publicación del directorio `dist/`.
+- Redirect SPA: todas las rutas sirven `index.html` (necesario para que el routing de React funcione en URLs profundas).
 
-1. Register Players: Enter a name and email for both players to start.
-2. First Turn: Player X (Host) always goes first.
-3. Magic Square Values: Every cell on the grid is assigned a unique number from the Magic Square.
-4. Win Condition: The first player to select three tiles that sum up to 15 wins the match.
-5. Draw Condition: If the board is full and no player has reached a sum of 15, the game ends in a draw.
-6. New Game: Use the "New Game" button to start a fresh match with the current players.
-7. Reset Players: Use "Change Players" to clear the session and register new participants.
-
-## License
-MIT
+En las variables de entorno de Netlify hay que configurar `VITE_API_URL` apuntando al backend de Railway.
